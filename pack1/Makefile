@@ -14,3 +14,11 @@ clean:
 	rm -f $(LABS)
 
 .PHONY: all clean
+
+check: all
+	sh tests.sh
+
+memcheck: all
+	CHECK_MEMORY=1 sh tests.sh
+
+.PHONY: check memcheck

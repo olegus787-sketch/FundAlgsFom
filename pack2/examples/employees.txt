@@ -1,0 +1,5 @@
+4 Boris White 150.25
+3 Anna Black 150.25
+2 Anna Black 150.25
+1 Ivan Green 90
+5 Alex Black 150.25

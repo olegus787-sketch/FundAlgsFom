@@ -85,6 +85,7 @@ static Status check_right_triangle(double eps, double a, double b, double c, int
     double aa = a * a;
     double bb = b * b;
     double cc = c * c;
+    if (!isfinite(aa) || !isfinite(bb) || !isfinite(cc)) return RANGE_ERR;
 
     if (dbl_cmp(aa + bb, cc, eps) == 0 || dbl_cmp(aa + cc, bb, eps) == 0 || dbl_cmp(bb + cc, aa, eps) == 0) {
         *out_is_right = 1;
@@ -120,11 +121,13 @@ static Status solve_quadratic(double a, double b, double c, double eps, int *out
         }
 
         *out_x1 = -c / b;
+        if (!isfinite(*out_x1)) return RANGE_ERR;
         *out_n = 1;
         return OK;
     }
 
     double disc = b * b - 4.0 * a * c;
+    if (!isfinite(disc) || !isfinite(2.0 * a)) return RANGE_ERR;
 
     if (dbl_cmp(disc, 0.0, eps) < 0) {
         *out_n = 0;
@@ -138,6 +141,8 @@ static Status solve_quadratic(double a, double b, double c, double eps, int *out
         *out_n = 2;
     }
 
+    if ((*out_n >= 1 && !isfinite(*out_x1)) ||
+        (*out_n == 2 && !isfinite(*out_x2))) return RANGE_ERR;
     return OK;
 }
 
@@ -197,15 +202,15 @@ int main(int argc, char *argv[]) {
         return USAGE_ERR;
     }
 
-    char *flag = argv[1];
+    const char *flag = argv[1];
 
     if (flag[0] != '-' && flag[0] != '/') {
         fprintf(stderr, "Warning: flag should start with '-' or '/'\n");
         return FLAG_INPUT_ERR;
     }
-    if (flag[0] == '/') flag[0] = '-';
+    ++flag;
 
-    if (strcmp(flag, "-q") == 0) {
+    if (strcmp(flag, "q") == 0) {
         if (argc != 6) {
             fprintf(stderr, "Usage: %s -q <eps> <a> <b> <c>\n", argv[0]);
             return USAGE_ERR;
@@ -230,7 +235,7 @@ int main(int argc, char *argv[]) {
         return flag_q(eps, coef);
     }
 
-    if (strcmp(flag, "-m") == 0) {
+    if (strcmp(flag, "m") == 0) {
         if (argc != 4) {
             fprintf(stderr, "Usage: %s -m <a> <b>\n", argv[0]);
             return USAGE_ERR;
@@ -252,7 +257,7 @@ int main(int argc, char *argv[]) {
         return status;
     }
 
-    if (strcmp(flag, "-t") == 0) {
+    if (strcmp(flag, "t") == 0) {
         if (argc != 6) {
             fprintf(stderr, "Usage: %s -t <eps> <a> <b> <c>\n", argv[0]);
             return USAGE_ERR;
