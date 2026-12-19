@@ -4,16 +4,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-typedef struct { double x, y; } Point;
-enum { OK, BAD_INPUT, NO_MEMORY, RANGE };
+typedef enum { OK, BAD_INPUT, NO_MEMORY, RANGE } Status;
 
-static int convex(double eps, int *answer, int count, ...) {
+typedef struct { double x, y; } Point;
+
+static Status convex(double eps, int *answer, int count, ...) {
     if (!answer || count < 3 || !(eps > 0)) return BAD_INPUT;
     Point *p = calloc((size_t)count, sizeof *p);
     if (!p) return NO_MEMORY;
     va_list args;
     va_start(args, count);
-    int status = OK;
+    Status status = OK;
     for (int i = 0; i < count; ++i) {
         p[i] = va_arg(args, Point);
         if (!isfinite(p[i].x) || !isfinite(p[i].y)) status = BAD_INPUT;
@@ -43,7 +44,7 @@ static int convex(double eps, int *answer, int count, ...) {
     return status;
 }
 
-static int polynomial(double x, double *value, int degree, ...) {
+static Status polynomial(double x, double *value, int degree, ...) {
     if (!value || degree < 0 || !isfinite(x)) return BAD_INPUT;
     va_list args;
     va_start(args, degree);
@@ -53,9 +54,9 @@ static int polynomial(double x, double *value, int degree, ...) {
     return isfinite(*value) ? OK : RANGE;
 }
 
-static int kaprekar_flags(int base, int *answers, int count, ...) {
+static Status kaprekar_flags(int base, int *answers, int count, ...) {
     if (base < 2 || base > 36 || !answers || count < 1) return BAD_INPUT;
-    int status = OK;
+    Status status = OK;
     va_list args;
     va_start(args, count);
     for (int i = 0; i < count && status == OK; ++i) {
@@ -85,9 +86,10 @@ static int kaprekar_flags(int base, int *answers, int count, ...) {
     return status;
 }
 
-static int geometric(double *out, int count, ...) {
+static Status geometric(double *out, int count, ...) {
     if (!out || count <= 0) return BAD_INPUT;
-    int zero = 0, status = OK;
+    int zero = 0;
+    Status status = OK;
     long double logs = 0;
     va_list args;
     va_start(args, count);
@@ -102,19 +104,19 @@ static int geometric(double *out, int count, ...) {
     return status;
 }
 
-static int power(double x, int n, double *out) {
+static Status power(double x, int n, double *out) {
     if (!out || !isfinite(x)) return BAD_INPUT;
     if (n == 0) { *out = 1; return OK; }
     if (n < 0 && fpclassify(x) == FP_ZERO) return BAD_INPUT;
     double half;
-    int status = power(x, n / 2, &half);
+    Status status = power(x, n / 2, &half);
     if (status != OK) return status;
     *out = half * half;
     if (n % 2) *out *= n < 0 ? 1 / x : x;
     return isfinite(*out) ? OK : RANGE;
 }
 
-static int bisect(double left, double right, double eps,
+static Status bisect(double left, double right, double eps,
                   double (*f)(double), double *root) {
     if (!f || !root || !(eps > 0) || !(left < right)) return BAD_INPUT;
     double a = f(left), b = f(right);
@@ -136,23 +138,31 @@ static int bisect(double left, double right, double eps,
 static double square_minus_two(double x) { return x * x - 2; }
 
 int main(void) {
+    Status status;
     int yes, flags[3];
     double value;
-    if (convex(1e-9, &yes, 4, (Point){0,0}, (Point){2,0},
-               (Point){2,1}, (Point){0,1}) != OK) return 1;
+    status = convex(1e-9, &yes, 4, (Point){0,0}, (Point){2,0},
+               (Point){2,1}, (Point){0,1});
+    if (status != OK) return status;
     printf("Прямоугольник выпуклый: %d\n", yes);
-    if (polynomial(3, &value, 2, 2.0, 0.0, 1.0) != OK) return 1;
+    status = polynomial(3, &value, 2, 2.0, 0.0, 1.0);
+    if (status != OK) return status;
     printf("2x^2 + 1 при x=3: %g\n", value);
     const char *numbers[] = {"9", "10", "45"};
-    if (kaprekar_flags(10, flags, 3, numbers[0], numbers[1], numbers[2]) != OK) return 1;
+    status = kaprekar_flags(10, flags, 3, numbers[0], numbers[1], numbers[2]);
+    if (status != OK) return status;
     for (int i = 0; i < 3; ++i) printf("Капрекар(%s): %d\n", numbers[i], flags[i]);
-    if (geometric(&value, 2, 4.0, 9.0) != OK) return 1;
+    status = geometric(&value, 2, 4.0, 9.0);
+    if (status != OK) return status;
     printf("Среднее геометрическое 4 и 9: %g\n", value);
-    if (power(2, -3, &value) != OK) return 1;
+    status = power(2, -3, &value);
+    if (status != OK) return status;
     printf("2^(-3): %g\n", value);
-    if (bisect(1, 2, 1e-6, square_minus_two, &value) != OK) return 1;
+    status = bisect(1, 2, 1e-6, square_minus_two, &value);
+    if (status != OK) return status;
     printf("Корень x^2-2: %.7f\n", value);
-    if (bisect(3, 4, 1e-8, sin, &value) != OK) return 1;
+    status = bisect(3, 4, 1e-8, sin, &value);
+    if (status != OK) return status;
     printf("Корень sin(x) в [3,4]: %.9f\n", value);
-    return 0;
+    return OK;
 }

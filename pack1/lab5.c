@@ -3,31 +3,27 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define OK 0
-#define USAGE_ERR 1
-#define NUMBER_INPUT_ERR 2
-#define RANGE_ERR 3
-#define NO_CONVERGENCE_ERR 4
+typedef enum { OK, USAGE_ERR, NUMBER_INPUT_ERR, RANGE_ERR, NO_CONVERGENCE_ERR } Status;
 
 #define MAX_ITER 10000000L   
 #define MAX_ITER_INT 22    
 #define INIT_N 2
 
-static int parse_double(const char *s, double *out) {
-    if (!s || !*s || !out) return 0;
+static Status parse_double(const char *s, double *out) {
+    if (!s || !*s || !out) return NUMBER_INPUT_ERR;
 
     char *end = NULL;
     double v = strtod(s, &end);
 
-    if (end == s) return 0;
-    if (*end != '\0') return 0;
-    if (!isfinite(v)) return 0;
+    if (end == s) return NUMBER_INPUT_ERR;
+    if (*end != '\0') return NUMBER_INPUT_ERR;
+    if (!isfinite(v)) return NUMBER_INPUT_ERR;
 
     *out = v;
-    return 1;
+    return OK;
 }
 
-static int series_ab(double x, double eps, int cosine, double *out) {
+static Status series_ab(double x, double eps, int cosine, double *out) {
     if (!out || !isfinite(x) || !(eps > 0)) return RANGE_ERR;
     long double sum = 1, term = 1, absolute_sum = 1;
     for (long n = 1; n <= MAX_ITER; ++n) {
@@ -48,7 +44,7 @@ static int series_ab(double x, double eps, int cosine, double *out) {
     return NO_CONVERGENCE_ERR;
 }
 
-static int calc_sum_c(double x, double eps, double *out) {
+static Status calc_sum_c(double x, double eps, double *out) {
     if (!out || fabs(x) >= 1) return RANGE_ERR;
     if (eps <= 0.0) return RANGE_ERR;
 
@@ -75,7 +71,7 @@ static int calc_sum_c(double x, double eps, double *out) {
     return OK;
 }
 
-static int calc_sum_d(double x, double eps, double *out) {
+static Status calc_sum_d(double x, double eps, double *out) {
     if (!out) return RANGE_ERR;
     if (eps <= 0.0) return RANGE_ERR;
 
@@ -105,7 +101,7 @@ static double simpson(double (*f)(double), double a, double b, size_t n) {
     return s * h / 3.0;
 }
 
-static int integrate(double (*f)(double), double a, double b, double eps, double *out) {
+static Status integrate(double (*f)(double), double a, double b, double eps, double *out) {
     if (!f || !out) return RANGE_ERR;
     if (eps <= 0.0) return RANGE_ERR;
 
@@ -150,11 +146,11 @@ int main(int argc, char *argv[]) {
     }
 
     double eps, x;
-    if (!parse_double(argv[1], &eps)) {
+    if (parse_double(argv[1], &eps) != OK) {
         fprintf(stderr, "Warning: <eps> should be a number\n");
         return NUMBER_INPUT_ERR;
     }
-    if (!parse_double(argv[2], &x)) {
+    if (parse_double(argv[2], &x) != OK) {
         fprintf(stderr, "Warning: <x> should be a number\n");
         return NUMBER_INPUT_ERR;
     }
@@ -166,7 +162,7 @@ int main(int argc, char *argv[]) {
     printf("eps = %g, x = %g\n", eps, x);
 
     double v;
-    int s;
+    Status s;
 
     printf("\n 5.1: sums \n");
 

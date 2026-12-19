@@ -3,10 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+typedef enum { OK, INVALID, NO_CONVERGENCE } Status;
+
 enum Constant { E, PI, LN2, SQRT2, GAMMA };
 
-static int by_limit(enum Constant c, long double eps, long double *out) {
-    if (!out || !(eps > 0)) return 1;
+static Status by_limit(enum Constant c, long double eps, long double *out) {
+    if (!out || !(eps > 0)) return INVALID;
     long double old = 0, value = 0, side = 1, harmonic = 0;
     unsigned last = 0;
     for (long double n = 1; ; n *= 2) {
@@ -19,26 +21,26 @@ static int by_limit(enum Constant c, long double eps, long double *out) {
             side /= sqrtl(2 + sqrtl(4 - side*side));
             break;
         case GAMMA:
-            if (n > 16000000) return 2;
+            if (n > 16000000) return NO_CONVERGENCE;
             for (unsigned k = last + 1; k <= (unsigned)n; ++k) harmonic += 1.0L/k;
             last = (unsigned)n;
             value = harmonic - logl(n) - 1/(2*n);
             break;
         }
-        if (n > 1 && fabsl(value-old) < eps/4) { *out = value; return 0; }
+        if (n > 1 && fabsl(value-old) < eps/4) { *out = value; return OK; }
         old = value;
     }
 }
 
-static int by_series(enum Constant c, long double eps, long double *out) {
-    if (!out || !(eps > 0)) return 1;
+static Status by_series(enum Constant c, long double eps, long double *out) {
+    if (!out || !(eps > 0)) return INVALID;
     long double sum = 0, term = 1;
     if (c == SQRT2) {
         long double product = 1;
         for (long double exponent = 0.25L; ; exponent /= 2) {
             long double factor = exp2l(exponent);
             product *= factor;
-            if (2 * (factor-1) < eps) { *out = product; return 0; }
+            if (2 * (factor-1) < eps) { *out = product; return OK; }
         }
     }
     for (unsigned k = 1; k <= 16000000; ++k) {
@@ -60,17 +62,17 @@ static int by_series(enum Constant c, long double eps, long double *out) {
             break;
         case GAMMA:
             sum += 1/n - log1pl(1/n);
-            if (1/(n*n) < eps/2) { *out = sum + 1/(2*n); return 0; }
+            if (1/(n*n) < eps/2) { *out = sum + 1/(2*n); return OK; }
             continue;
-        default: return 1;
+        default: return INVALID;
         }
-        if (2*fabsl(term) < eps) { *out = sum; return 0; }
+        if (2*fabsl(term) < eps) { *out = sum; return OK; }
     }
-    return 2;
+    return NO_CONVERGENCE;
 }
 
-static int by_equation(enum Constant c, long double eps, long double *out) {
-    if (!out || !(eps > 0)) return 1;
+static Status by_equation(enum Constant c, long double eps, long double *out) {
+    if (!out || !(eps > 0)) return INVALID;
     long double left = 0, right = 4, derivative = 0;
     if (c == GAMMA) {
         long double h = 0.25L;
@@ -85,33 +87,35 @@ static int by_equation(enum Constant c, long double eps, long double *out) {
         case LN2: residual = expl(x)-2; break;
         case SQRT2: residual = x*x-2; break;
         case GAMMA: residual = x+derivative; break;
-        default: return 1;
+        default: return INVALID;
         }
         if (residual > 0) right = x;
         else left = x;
     }
     *out = (left+right)/2;
-    return 0;
+    return OK;
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2) { fputs("Пример: ./lab2 0.0001\n", stderr); return 1; }
+    if (argc != 2) { fputs("Пример: ./lab2 0.0001\n", stderr); return INVALID; }
     char *end;
     long double eps = strtold(argv[1], &end);
     if (*end || !isfinite(eps) || eps < 16*LDBL_EPSILON) {
         fputs("Точность должна быть положительной и достижимой.\n", stderr);
-        return 1;
+        return INVALID;
     }
     const char *names[] = {"e", "pi", "ln 2", "sqrt(2)", "gamma"};
     puts("Число       Предел                 Ряд                    Уравнение");
     for (int c = E; c <= GAMMA; ++c) {
         long double limit, series, root;
-        if (by_limit(c, eps, &limit) || by_series(c, eps, &series) ||
-            by_equation(c, eps, &root)) {
+        Status status = by_limit(c, eps, &limit);
+        if (status == OK) status = by_series(c, eps, &series);
+        if (status == OK) status = by_equation(c, eps, &root);
+        if (status != OK) {
             fprintf(stderr, "%s: предел числа итераций.\n", names[c]);
-            return 2;
+            return status;
         }
         printf("%-8s %22.18Lg %22.18Lg %22.18Lg\n", names[c], limit, series, root);
     }
-    return 0;
+    return OK;
 }

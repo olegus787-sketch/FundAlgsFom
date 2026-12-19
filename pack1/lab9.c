@@ -96,14 +96,14 @@ int main(int argc, char **argv) {
     if (argc != 3 || parse_int(argv[1], &low) != OK ||
         parse_int(argv[2], &high) != OK || low > high) {
         fputs("Пример: ./lab1_9 -5 8 (левая граница <= правой)\n", stderr);
-        return 1;
+        return INVALID;
     }
     srand((unsigned)time(NULL));
-    if (fill(values, 10, low, high) != OK) return 1;
+    if (fill(values, 10, low, high) != OK) return INVALID;
     show("До обмена", values, 10);
-    if (swap_extremes(values, 10) != OK) return 1;
+    if (swap_extremes(values, 10) != OK) return INVALID;
     show("После обмена", values, 10);
     Status status = dynamic_example();
     if (status == NO_MEMORY) fputs("Недостаточно памяти.\n", stderr);
-    return status != OK;
+    return status;
 }

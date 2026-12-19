@@ -4,14 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define OK 0
-#define USAGE_ERR 1
-#define FLAG_INPUT_ERR 2
-#define NUMBER_INPUT_ERR 3
-#define RANGE_ERR 4
+typedef enum { OK, USAGE_ERR, FLAG_INPUT_ERR, NUMBER_INPUT_ERR, RANGE_ERR } Status;
 
-static int parse_long(const char *s, long *out) {
-    if (!s || !*s || !out) return 0;
+static Status parse_long(const char *s, long *out) {
+    if (!s || !*s || !out) return NUMBER_INPUT_ERR;
 
     int sign = 1;
     const char *p = s;
@@ -19,15 +15,15 @@ static int parse_long(const char *s, long *out) {
         if (*p == '-') sign = -1;
         p++;
     }
-    if (!*p) return 0; 
+    if (!*p) return NUMBER_INPUT_ERR;
 
     unsigned long val = 0;
     unsigned long limit = (sign == 1) ? (unsigned long)LONG_MAX : (unsigned long)LONG_MAX + 1UL;
 
     for (; *p; p++) {
-        if (*p < '0' || *p > '9') return 0;
+        if (*p < '0' || *p > '9') return NUMBER_INPUT_ERR;
         unsigned long d = (unsigned long)(*p - '0');
-        if (val > (limit - d) / 10UL) return 0;
+        if (val > (limit - d) / 10UL) return NUMBER_INPUT_ERR;
         val = val * 10UL + d;
     }
 
@@ -38,21 +34,21 @@ static int parse_long(const char *s, long *out) {
     } else {
         *out = -(long)val;
     }
-    return 1;
+    return OK;
 }
 
-static int parse_double(const char *s, double *out) {
-    if (!s || !*s || !out) return 0;
+static Status parse_double(const char *s, double *out) {
+    if (!s || !*s || !out) return NUMBER_INPUT_ERR;
 
     char *end = NULL;
     double v = strtod(s, &end);
 
-    if (end == s) return 0;
-    if (*end != '\0') return 0;
-    if (!isfinite(v)) return 0;
+    if (end == s) return NUMBER_INPUT_ERR;
+    if (*end != '\0') return NUMBER_INPUT_ERR;
+    if (!isfinite(v)) return NUMBER_INPUT_ERR;
 
     *out = v;
-    return 1;
+    return OK;
 }
 
 static int dbl_cmp(double a, double b, double eps) {
@@ -60,7 +56,7 @@ static int dbl_cmp(double a, double b, double eps) {
     return (a > b) ? 1 : -1;
 }
 
-static int calc_multiplicity(long a, long b, int *out_is_multiple) {
+static Status calc_multiplicity(long a, long b, int *out_is_multiple) {
     if (!out_is_multiple) return RANGE_ERR;
     if (a == 0 || b == 0) return RANGE_ERR;
 
@@ -78,7 +74,7 @@ static void print_multiplicity(long a, long b, int is_multiple) {
     else printf("%ld is not a multiple of %ld\n", a, b);
 }
 
-static int check_right_triangle(double eps, double a, double b, double c, int *out_is_right) {
+static Status check_right_triangle(double eps, double a, double b, double c, int *out_is_right) {
     if (!out_is_right) return RANGE_ERR;
     if (eps <= 0.0) return RANGE_ERR;
 
@@ -114,7 +110,7 @@ static int coefs_equal(Coefs x, Coefs y, double eps) {
     return dbl_cmp(x.a, y.a, eps) == 0 && dbl_cmp(x.b, y.b, eps) == 0 && dbl_cmp(x.c, y.c, eps) == 0;
 }
 
-static int solve_quadratic(double a, double b, double c, double eps, int *out_n, double *out_x1, double *out_x2) {
+static Status solve_quadratic(double a, double b, double c, double eps, int *out_n, double *out_x1, double *out_x2) {
     if (!out_n || !out_x1 || !out_x2) return RANGE_ERR;
 
     if (dbl_cmp(a, 0.0, eps) == 0) {
@@ -158,7 +154,7 @@ static void print_quadratic(Coefs k, int n, double x1, double x2) {
     }
 }
 
-static int flag_q(double eps, const double coef[3]) {
+static Status flag_q(double eps, const double coef[3]) {
     static const int perms[6][3] = {
         {0, 1, 2}, {0, 2, 1},
         {1, 0, 2}, {1, 2, 0},
@@ -187,7 +183,7 @@ static int flag_q(double eps, const double coef[3]) {
 
         int n_roots = 0;
         double x1 = 0, x2 = 0;
-        int status = solve_quadratic(cur.a, cur.b, cur.c, eps, &n_roots, &x1, &x2);
+        Status status = solve_quadratic(cur.a, cur.b, cur.c, eps, &n_roots, &x1, &x2);
         if (status != OK) return status;
 
         print_quadratic(cur, n_roots, x1, x2);
@@ -216,7 +212,7 @@ int main(int argc, char *argv[]) {
         }
 
         double eps, coef[3];
-        if (!parse_double(argv[2], &eps)) {
+        if (parse_double(argv[2], &eps) != OK) {
             fprintf(stderr, "Warning: <eps> should be a number\n");
             return NUMBER_INPUT_ERR;
         }
@@ -225,7 +221,7 @@ int main(int argc, char *argv[]) {
             return RANGE_ERR;
         }
         for (int i = 0; i < 3; i++) {
-            if (!parse_double(argv[3 + i], &coef[i])) {
+            if (parse_double(argv[3 + i], &coef[i]) != OK) {
                 fprintf(stderr, "Warning: coefficient should be a number\n");
                 return NUMBER_INPUT_ERR;
             }
@@ -241,17 +237,17 @@ int main(int argc, char *argv[]) {
         }
 
         long a, b;
-        if (!parse_long(argv[2], &a)) {
+        if (parse_long(argv[2], &a) != OK) {
             fprintf(stderr, "Warning: <a> should be integer\n");
             return NUMBER_INPUT_ERR;
         }
-        if (!parse_long(argv[3], &b)) {
+        if (parse_long(argv[3], &b) != OK) {
             fprintf(stderr, "Warning: <b> should be integer\n");
             return NUMBER_INPUT_ERR;
         }
 
         int is_mult = 0;
-        int status = calc_multiplicity(a, b, &is_mult);
+        Status status = calc_multiplicity(a, b, &is_mult);
         if (status == OK) print_multiplicity(a, b, is_mult);
         return status;
     }
@@ -263,19 +259,19 @@ int main(int argc, char *argv[]) {
         }
 
         double eps, a, b, c;
-        if (!parse_double(argv[2], &eps)) {
+        if (parse_double(argv[2], &eps) != OK) {
             fprintf(stderr, "Warning: <eps> should be a number\n");
             return NUMBER_INPUT_ERR;
         }
-        if (!parse_double(argv[3], &a) ||
-            !parse_double(argv[4], &b) ||
-            !parse_double(argv[5], &c)) {
+        if (parse_double(argv[3], &a) != OK ||
+            parse_double(argv[4], &b) != OK ||
+            parse_double(argv[5], &c) != OK) {
             fprintf(stderr, "Warning: side should be a number\n");
             return NUMBER_INPUT_ERR;
         }
 
         int is_right = 0;
-        int status = check_right_triangle(eps, a, b, c, &is_right);
+        Status status = check_right_triangle(eps, a, b, c, &is_right);
         if (status == OK) print_right_triangle(is_right);
         return status;
     }

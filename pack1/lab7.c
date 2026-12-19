@@ -20,45 +20,45 @@ static void transform(FILE *out, const char *word, unsigned position) {
 
 int main(int argc, char **argv) {
     if (argc < 2 || strlen(argv[1]) != 2 ||
-        (argv[1][0] != '-' && argv[1][0] != '/')) return 1;
+        (argv[1][0] != '-' && argv[1][0] != '/')) return INVALID;
     char mode = argv[1][1];
     if (!((mode == 'a' && argc == 4) || (mode == 'r' && argc == 5))) {
         fputs("./lab7 -r file1 file2 result  |  ./lab7 -a file result\n", stderr);
-        return 1;
+        return INVALID;
     }
     int count = mode == 'r' ? 2 : 1;
     FILE *inputs[2] = {NULL, NULL}, *out = NULL;
-    int error = 0;
+    Status error = OK;
     for (int i = 0; i < count; ++i) {
         inputs[i] = fopen(argv[2 + i], "r");
-        if (!inputs[i] || same_file(argv[2 + i], argv[argc - 1])) error = 1;
+        if (!inputs[i] || same_file(argv[2 + i], argv[argc - 1])) error = IO_ERROR;
     }
-    if (!error) out = fopen(argv[argc - 1], "w");
-    if (!out) error = 1;
+    if (error == OK) out = fopen(argv[argc - 1], "w");
+    if (!out) error = IO_ERROR;
 
     char *word = NULL;
     size_t capacity = 0;
     unsigned position = 0;
     int first = 1, found = 1;
-    while (!error && found) {
+    while (error == OK && found) {
         found = 0;
-        for (int i = 0; i < count && !error; ++i) {
-            int status = read_word(inputs[i], &word, &capacity);
-            if (status < 0) error = 1;
-            if (status != 1) continue;
+        for (int i = 0; i < count && error == OK; ++i) {
+            Status status = read_word(inputs[i], &word, &capacity);
+            if (status == END_OF_INPUT) continue;
+            if (status != OK) { error = status; break; }
             found = 1;
             if (!first) fputc(' ', out);
             first = 0;
             position = (position + 1) % 10;
             if (mode == 'r') fputs(word, out);
             else transform(out, word, position);
-            if (ferror(out)) error = 1;
+            if (ferror(out)) error = IO_ERROR;
         }
     }
     free(word);
     for (int i = 0; i < count; ++i)
-        if (inputs[i] && fclose(inputs[i]) != 0) error = 1;
-    if (out && fclose(out) != 0) error = 1;
-    if (error) fputs("Ошибка файла или памяти. Проверьте пути.\n", stderr);
+        if (inputs[i] && fclose(inputs[i]) != 0) error = IO_ERROR;
+    if (out && fclose(out) != 0) error = IO_ERROR;
+    report_error(error);
     return error;
 }

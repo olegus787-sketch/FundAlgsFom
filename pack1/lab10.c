@@ -2,23 +2,23 @@
 #include <limits.h>
 #include <string.h>
 
-static int parse(const char *s, int base, long long *out) {
-    if (!s || !out || base < 2 || base > 36) return 1;
+static Status parse(const char *s, int base, long long *out) {
+    if (!s || !out || base < 2 || base > 36) return INVALID;
     int negative = *s == '-';
     if (negative || *s == '+') ++s;
-    if (!*s) return 1;
+    if (!*s) return INVALID;
     long long value = 0, limit = negative ? LLONG_MIN : -LLONG_MAX;
     for (; *s; ++s) {
         int d;
         if (*s >= '0' && *s <= '9') d = *s - '0';
         else if (*s >= 'A' && *s <= 'Z') d = *s - 'A' + 10;
-        else return 1;
-        if (d >= base) return 1;
-        if (value < (limit + d) / base) return 2;
+        else return INVALID;
+        if (d >= base) return INVALID;
+        if (value < (limit + d) / base) return OVERFLOW;
         value = value * base - d;
     }
     *out = negative ? value : -value;
-    return 0;
+    return OK;
 }
 
 static unsigned long long magnitude(long long x) {
@@ -42,16 +42,18 @@ int main(void) {
     size_t capacity = 0;
     long long base = 0, sum = 0, max = 0;
     int have_number = 0;
-    int error = read_word(stdin, &word, &capacity) != 1 ||
-                parse(word, 10, &base) || base < 2 || base > 36;
-    while (!error) {
-        if (read_word(stdin, &word, &capacity) != 1) { error = 1; break; }
+    Status error = read_word(stdin, &word, &capacity);
+    if (error == OK) error = parse(word, 10, &base);
+    if (error == OK && (base < 2 || base > 36)) error = INVALID;
+    while (error == OK) {
+        error = read_word(stdin, &word, &capacity);
+        if (error != OK) break;
         if (!strcmp(word, "Stop")) break;
         long long x;
         error = parse(word, (int)base, &x);
-        if (error) break;
+        if (error != OK) break;
         if ((x > 0 && sum > LLONG_MAX - x) || (x < 0 && sum < LLONG_MIN - x)) {
-            error = 2;
+            error = OVERFLOW;
             break;
         }
         sum += x;
@@ -59,11 +61,11 @@ int main(void) {
         have_number = 1;
     }
     free(word);
-    if (error) {
-        fputs("Проверьте основание, числа, переполнение и наличие слова Stop.\n", stderr);
+    if (error != OK) {
+        report_error(error);
         return error;
     }
-    if (!have_number) { puts("Нет чисел."); return 0; }
+    if (!have_number) { puts("Нет чисел."); return OK; }
     int bases[] = {(int)base, 9, 18, 27, 36};
     puts("Основание | максимум по модулю | сумма");
     for (size_t i = 0; i < 5; ++i) {
@@ -73,5 +75,5 @@ int main(void) {
         print_number(sum, bases[i]);
         putchar('\n');
     }
-    return 0;
+    return OK;
 }

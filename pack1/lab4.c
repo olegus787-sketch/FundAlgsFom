@@ -1,8 +1,8 @@
 #include "file_input.h"
 #include <string.h>
 
-static int process(FILE *in, FILE *out, char mode) {
-    if (!in || !out) return 1;
+static Status process(FILE *in, FILE *out, char mode) {
+    if (!in || !out) return IO_ERROR;
     size_t count = 0;
     int c, has_text = 0;
     while ((c = fgetc(in)) != EOF) {
@@ -22,17 +22,17 @@ static int process(FILE *in, FILE *out, char mode) {
         }
     }
     if (has_text) fprintf(out, "%zu\n", count);
-    return ferror(in) || ferror(out);
+    return ferror(in) || ferror(out) ? IO_ERROR : OK;
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3) return 1;
+    if (argc < 3) return INVALID;
     const char *flag = argv[1];
     int named = flag[0] && flag[1] == 'n';
     if ((*flag != '-' && *flag != '/') || strlen(flag) != (size_t)(2 + named)
         || argc != 3 + named || !strchr("disa", flag[1 + named])) {
         fputs("Пример: ./lab4 -d input.txt или ./lab4 -nd input.txt result.txt\n", stderr);
-        return 1;
+        return INVALID;
     }
     const char *input = argv[2], *output = argv[3];
     char *name = NULL;
@@ -40,7 +40,10 @@ int main(int argc, char **argv) {
         const char *slash = strrchr(input, '/');
         size_t dir = slash ? (size_t)(slash + 1 - input) : 0;
         name = malloc(strlen(input) + 5);
-        if (!name) return 2;
+        if (!name) {
+            report_error(NO_MEMORY);
+            return NO_MEMORY;
+        }
         memcpy(name, input, dir);
         strcpy(name + dir, "out_");
         strcat(name, input + dir);
@@ -48,10 +51,10 @@ int main(int argc, char **argv) {
     }
     FILE *in = fopen(input, "rb");
     FILE *out = in && !same_file(input, output) ? fopen(output, "wb") : NULL;
-    int error = process(in, out, flag[1 + named]);
-    if (in && fclose(in) != 0) error = 1;
-    if (out && fclose(out) != 0) error = 1;
+    Status error = process(in, out, flag[1 + named]);
+    if (in && fclose(in) != 0) error = IO_ERROR;
+    if (out && fclose(out) != 0) error = IO_ERROR;
     free(name);
-    if (error) fputs("Ошибка файла. Проверьте пути.\n", stderr);
+    report_error(error);
     return error;
 }
